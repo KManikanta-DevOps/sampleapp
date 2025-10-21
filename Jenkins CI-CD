@@ -1,0 +1,38 @@
+pipeline {
+    agent any
+
+    stages {
+        stage('Download') {
+            steps {
+                git branch: 'main', url: 'https://github.com/KManikanta-DevOps/sampleapp.git'
+            }
+        }
+
+        stage('Build Docker Image') {
+            steps {
+                sh 'cd /var/lib/jenkins/workspace/sampleapp; docker build -t sampleapp .'
+            }
+        }
+
+        stage('Push image into docker') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'dockerhub', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PASS')]) {
+                    sh '''
+                        echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
+                        docker tag sampleapp $DOCKER_USER/sampleapp:latest
+                        docker push $DOCKER_USER/sampleapp:latest
+                        docker logout
+                    '''
+                }
+            }
+        }
+
+        stage('Deploy') {
+            steps {
+                sh 'docker stop sampleapp || true'
+                sh 'docker rm sampleapp || true'
+                sh 'docker run -d -p 3000:3000 --name sampleapp manikanta0404/sampleapp:latest'
+            }
+        }
+    }
+}
